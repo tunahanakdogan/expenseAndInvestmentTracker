@@ -14,7 +14,7 @@ Reddedilen: Twelve Data (dakikada 8 istek), Alpha Vantage (günde ~25 istek).
 Hesaplar `TRY`, `USD` veya `EUR`. Aylık harcama toplamları para birimi başına ayrı; TL'ye çevrilmiş tek toplam raporlarda.
 
 ## D-007 — Birim fiyat ve kur hassasiyeti · ALINDI
-Birim fiyat ve kur `NUMBER(19,8)` (fon fiyatları 6 hane); tutarlar (harcama, maliyet, komisyon) `NUMBER(19,4)`.
+Birim fiyat ve kur `NUMERIC(19,8)` (fon fiyatları 6 hane); tutarlar (harcama, maliyet, komisyon) `NUMERIC(19,4)`.
 
 ## D-008 — Döviz varlığı · ALINDI
 Adet kendi biriminde (ör. 1.000 USD), birim fiyat TL; güncel değer = adet × TCMB kuru.
@@ -27,3 +27,7 @@ Ayrı mobil uygulama yok. İleride gerekirse aynı REST API kullanılır.
 
 ## D-005 — Monorepo, GitHub · ALINDI
 `backend/` ve `frontend/` tek repoda. `main` korumalı, PR ile birleştirme.
+
+## D-009 — Barındırma ve yığın: Vercel + Neon, TypeScript backend · ALINDI
+Tamamen ücretsiz ve kartsız barındırma için: Angular ve API tek Vercel projesinde (Hobby), veritabanı Neon PostgreSQL. Vercel Java çalıştırmadığından backend TypeScript'e (Hono + Drizzle) taşındı; API sözleşmesi aynen korundu. Saatlik fiyat yenileme GitHub Actions ile.
+Reddedilen: Oracle Cloud Always Free (Ampere VM kapasitesi yok), Cloud Run (kart ister), Koyeb/Render (Java için çok yavaş uyanır).

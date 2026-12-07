@@ -1,48 +1,42 @@
 # Backend kuralları
 
-## Paket yapısı (modüler monolit)
-Özelliğe göre paketle, katmana göre değil:
+## Yapı (modüler, özelliğe göre)
 ```
-com.tunahan.finans
-├── auth/         # giriş, JWT
-├── account/      # hesaplar (nakit, banka, kredi kartı)
-├── category/     # harcama kategorileri
-├── expense/      # harcamalar ve taksit ödemeleri
-├── investment/   # varlıklar, yatırım işlemleri, portföy hesabı
-├── pricing/      # fiyat ve kur çekme, zamanlanmış işler
-├── report/       # aylık özetler
-└── common/       # Money, hata yönetimi, ortak config
+backend/src
+├── app.ts          # createApp(deps): tüm /api router'ları, JWT ara katmanı, hata biçimi
+├── app-env.ts      # Deps (db, config, fetch, now) ve Hono env tipi
+├── auth/           # giriş, JWT
+├── account/        # hesaplar (nakit, banka, kredi kartı)
+├── category/       # harcama kategorileri
+├── expense/        # harcamalar ve taksit ödemeleri
+├── investment/     # varlıklar, yatırım işlemleri, portföy hesabı
+├── pricing/        # fiyat ve kur sağlayıcıları, yenileme, varlık arama
+├── common/         # Money/Decimal, hatalar, doğrulama, zaman
+├── db/             # Drizzle şeması, Neon ve PGlite bağlantıları, migrate
+├── vercel.ts       # Vercel işleyicisi (api/index.js bunu kullanır)
+└── dev-server.ts   # yerel geliştirme sunucusu
 ```
-Bir modül başka modülün repository'sine doğrudan erişmez; servisini kullanır.
-Modül paketi ancak o modülün ilk özelliği yazılırken oluşturulur; boş paket açma.
+Bir modül başka modülün tablolarına doğrudan yazmaz; onun dışa açtığı fonksiyonu kullanır
+(ör. yatırım fiyatı `pricing/query.ts` ile okur, fiyat modülü izlenecek varlıkları `investment/tracked-assets.ts`'ten alır).
 
 ## Katmanlar
-- Controller ince: doğrulama + servis çağrısı + DTO dönüşü. İş mantığı serviste.
-- Entity'ler API'den dışarı çıkmaz; request/response için `record` DTO kullan.
-- Tek uygulaması olan servis için interface yazma (`ExpenseService` sınıfı yeterli, `ExpenseServiceImpl` yok).
-- Doğrulama: `jakarta.validation` anotasyonları.
-- Hatalar: tek bir `@RestControllerAdvice`, `ProblemDetail` formatında döner.
+- Router ince: doğrulama (zod, `common/http.ts`) + servis çağrısı + yanıt. İş mantığı serviste.
+- DB satırları olduğu gibi dışarı çıkmaz; yanıt nesnesi açıkça kurulur.
+- Hatalar `common/errors.ts`: `NotFoundError` (404; başka kullanıcının kaydı da), `BusinessRuleError` (422, Türkçe mesaj), `BadRequestError` (400). Hepsi ProblemDetail olarak döner.
+- **API sözleşmesi Angular ile ortak:** yol, alan adı veya hata kodu değişikliği frontend'i de değiştirmeyi gerektirir.
 
 ## Veritabanı
-- Migration'lar: `src/main/resources/db/migration/V<n>__<aciklama>.sql`. Uygulanmış migration değiştirilmez; yenisi yazılır.
-- `spring.jpa.hibernate.ddl-auto=validate`. Hibernate şema üretmez.
-- ID'ler: `NUMBER` + identity column.
-- Tutar kolonları `NUMBER(19,4)`; birim fiyat, kur ve adet kolonları `NUMBER(19,8)` (fon fiyatı/payı, kesirli ABD hissesi).
-- Para birimi ve dönem gibi kısa metinler `VARCHAR2(n)` (CHAR değil; Hibernate şema doğrulaması `CHAR`'ı reddeder).
-- Kullanıcıya ait tablolarda `user_id`; servisler her sorguyu `userId` ile filtreler, başkasının kaydı → `NotFoundException` (404). Kullanıcı id'si: `CurrentUser.id(jwt)`.
-- İş kuralı ihlali → `BusinessRuleException` (422, Türkçe mesaj).
-
-## Test altyapısı
-- Entegrasyon testleri `@IntegrationTest` (Oracle Testcontainers + MockMvcTester, paylaşılan context) kullanır; token için `TestAuth.bearer(mvc)`.
-- Veri ekleyen testler `@Transactional` (geri alınır) ya da kendi verisini temizler.
-- Rapor gibi toplu sorgular için native SQL veya PL/SQL kabul; önce JPQL yetiyor mu bak.
+- Şema `src/db/schema.ts`; değişince `npm run db:generate` ile `drizzle/` altına yeni migration üretilir. Uygulanmış migration değiştirilmez.
+- Tutar kolonları `NUMERIC(19,4)`; birim fiyat, kur ve adet `NUMERIC(19,8)`. Drizzle bunları string döndürür; hesap `Decimal` ile yapılır, API'ye string çıkar.
+- Kullanıcıya ait tablolarda `user_id`; her sorgu `userId` ile filtrelenir (`c.get('userId')`).
 
 ## Fiyat sağlayıcılar
-- Her kaynak `PriceProvider` arayüzünün bir uygulaması (TCMB, Yahoo, TEFAS…). Birden fazla kaynak olduğu için bu arayüz gerçekten gerekli; Ponytail bunu kaldırmasın.
-- Dış çağrılar zaman aşımlı (`RestClient`). Hata olursa iş durmaz, loglanır, son bilinen fiyat kullanılır.
-- Testlerde dış servis çağrılmaz; sağlayıcılar mock'lanır.
+- Her kaynak bir sağlayıcı (TCMB, Yahoo, TEFAS, Finnhub, altın). Dış çağrılar `deps.fetch` ile ve zaman aşımlı; hata olursa iş durmaz, loglanır, son bilinen fiyat kullanılır.
+- Saatlik yenileme: GitHub Actions → `POST /api/pricing/scheduled-refresh` (`X-Cron-Secret`).
 
 ## Test
-- JUnit 5 + AssertJ. Para, taksit bölme ve ortalama maliyet hesapları için birim testi zorunlu.
-- Repository/entegrasyon testleri Testcontainers ile Oracle Free üzerinde.
-- Komut: `./mvnw test`
+- Vitest; entegrasyon testleri `test/support.ts` → `createTestContext()` (bellek içi PGlite + migration'lar).
+- Her test `newUser(db)` ile kendi kullanıcısını açar; veri çakışmaz.
+- Para, taksit bölme ve ortalama maliyet hesapları için birim testi zorunlu.
+- Testlerde dış servis çağrılmaz; `createTestContext({ fetch })` ile sahte fetch verilir.
+- Komut: `npm test`; tip denetimi `npm run typecheck`.

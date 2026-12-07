@@ -2,11 +2,11 @@
 .env
 .env.*
 !.env.example
-!.env.prod.example
 
-# Java / Maven
-backend/target/
-*.class
+# Backend
+backend/node_modules/
+backend/dist/
+backend/.pglite/
 *.log
 
 # Node / Angular
