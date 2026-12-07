@@ -5,7 +5,7 @@
 !.env.prod.example
 
 # Java / Maven
-backend/target/
+backend-java/target/
 *.class
 *.log
 
