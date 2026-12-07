@@ -1,0 +1,28 @@
+name: Fiyat yenile
+
+# Vercel Hobby'de zamanlanmış görev günde bir kez çalışabildiği için saatlik fiyat/kur yenilemesini
+# GitHub Actions tetikler. Hafta içi 07:00–20:00 UTC (10:00–23:00 TR) saat başı.
+# Depo sırları: APP_URL (ör. https://finans-takip.vercel.app), CRON_SECRET (Vercel'deki ile aynı).
+on:
+  schedule:
+    - cron: '0 7-20 * * 1-5'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Yenileme ucunu çağır
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL veya CRON_SECRET tanımlı değil; atlanıyor"
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 90 \
+            -X POST -H "X-Cron-Secret: $CRON_SECRET" \
+            "$APP_URL/api/pricing/scheduled-refresh"
