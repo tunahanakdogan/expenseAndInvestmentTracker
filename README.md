@@ -21,7 +21,11 @@ cd backend && ./mvnw test    # Testcontainers ile Oracle Free'de çalışır, Do
 cd frontend && npm test
 ```
 
+## Yayına alma
+Oracle Cloud Always Free (VM + Autonomous Database) üzerinde Docker ile: adım adım rehber `docs/deploy.md`.
+
 ## Dokümanlar
+- `docs/deploy.md` — sunucuya kurulum ve güncelleme
 - `docs/architecture.md` — mimari ve fiyat kaynakları
 - `docs/domain.md` — taksit, portföy ve para kuralları
 - `docs/decisions.md` — alınmış ve açık kararlar
